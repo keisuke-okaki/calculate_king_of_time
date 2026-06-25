@@ -1,0 +1,19 @@
+{
+    "manifest_version": 3,
+    "name": "KOT 勤務時間計算ツール",
+    "version": "1.0",
+    "description": "KOTのタイムカードから今月の合計時間と残りの日割り時間を計算します。",
+    "permissions": [
+        "activeTab"
+    ],
+    "content_scripts": [
+        {
+            "matches": [
+                "https://s2.ta.kingoftime.jp/admin/*"
+            ],
+            "js": [
+                "content.js"
+            ]
+        }
+    ]
+}
