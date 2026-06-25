@@ -1,13 +1,12 @@
 (function () {
     'use strict';
 
-    console.log('%c[KOT Calc] 進捗・貯金時間計算版が起動しました。', 'color: #4fc3f7; font-weight: bold;');
+    console.log('%c[KOT Calc] 条件完全網羅版が起動しました。', 'color: #4fc3f7; font-weight: bold;');
 
     window.addEventListener('load', () => {
         setTimeout(calculateKOT, 1500);
     });
 
-    // 「9.05」等の表記を「分」に変換
     function convertToMinutes(timeStr) {
         if (!timeStr || isNaN(parseFloat(timeStr))) return 0;
         const num = parseFloat(timeStr);
@@ -16,7 +15,13 @@
         return (hours * 60) + minutes;
     }
 
-    // 「分」を「9.05」表記の文字列に戻す
+    function timeStringToMinutes(timeStr) {
+        if (!timeStr) return null;
+        const match = timeStr.match(/(\d{2}):(\d{2})/);
+        if (!match) return null;
+        return (parseInt(match[1], 10) * 60) + parseInt(match[2], 10);
+    }
+
     function formatToKOTString(totalMinutes) {
         const absoluteMinutes = Math.abs(totalMinutes);
         const hours = Math.floor(absoluteMinutes / 60);
@@ -25,7 +30,6 @@
         return `${totalMinutes < 0 ? '-' : ''}${hours}.${minutesStr}`;
     }
 
-    // 表示用に「9.05」を「9時間05分」にする
     function toReadable(str) {
         const isNegative = str.startsWith('-');
         const cleanStr = isNegative ? str.substring(1) : str;
@@ -35,10 +39,19 @@
     }
 
     function calculateKOT() {
-        console.log('%c[KOT Calc] 集計および進捗計算を開始 ----------------', 'color: #66bb6a; font-weight: bold;');
+        const now = new Date();
+        const todayDay = now.getDate();
+        const rows = document.querySelectorAll('tr');
 
         let targetMinutes = 0;
         let targetHoursStr = "0.00";
+
+        let todayStartTimeMinutes = null;
+        let todayEndTimeMinutes = null;
+
+        let totalMinutes = 0;
+        let passedDays = 0;
+        let remainingDays = 0;
 
         // 1. 所定時間の取得
         const splitterCands = document.querySelectorAll('td.htBlock-normalTable_splitter');
@@ -52,12 +65,43 @@
             }
         }
 
-        // 2. 各日程の行から集計
-        const rows = document.querySelectorAll('tr');
-        let totalMinutes = 0;     // これまでの合計勤務（分）
-        let passedDays = 0;       // 消化済みの平日日数
-        let remainingDays = 0;    // 残りの平日日数
+        // 2. 今日の行から出勤・退勤時刻を探す（クラス名ではなく、属性と順序で超強固に取得）
+        for (let row of rows) {
+            const dateElem = row.querySelector('td[data-ht-identity-cell="specific-sidemenu_date"]');
 
+            if (dateElem) {
+                const dateText = dateElem.textContent.trim();
+                const numbers = dateText.match(/\d+/g);
+
+                if (numbers) {
+                    const rowDay = parseInt(numbers[numbers.length - 1], 10);
+
+                    if (rowDay === todayDay) {
+                        console.log(`[KOT Calc] 今日の行を特定: "${dateText}"`);
+
+                        // クラス名に "specific-uncomplete"（エラー）が混ざっていても、
+                        // 属性の `START_TIMERECORD` と `END_TIMERECORD` さえ一致していれば中身を引っ張る
+                        const startTd = row.querySelector('td[data-ht-sort-index="START_TIMERECORD"]');
+                        if (startTd) {
+                            const startMatch = startTd.textContent.trim().match(/(\d{2}:\d{2})/);
+                            if (startMatch) todayStartTimeMinutes = timeStringToMinutes(startMatch[1]);
+                        }
+
+                        const endTd = row.querySelector('td[data-ht-sort-index="END_TIMERECORD"]');
+                        if (endTd) {
+                            // ここが "---" や空文字、アイコンのみ（未退勤）の場合はマッチせず null になる
+                            const endMatch = endTd.textContent.trim().match(/(\d{2}:\d{2})/);
+                            if (endMatch) todayEndTimeMinutes = timeStringToMinutes(endMatch[1]);
+                        }
+
+                        console.log(`[KOT Calc] パース結果 -> 出勤: ${todayStartTimeMinutes ? '取得OK' : '無し'}, 退勤: ${todayEndTimeMinutes ? '取得OK' : '無し(未退勤エラー状態)'}`);
+                        break;
+                    }
+                }
+            }
+        }
+
+        // 3. 全体の勤務時間と平日日数の集計
         rows.forEach((row) => {
             const dayTypeElem = row.querySelector('td.work_day_type');
             if (!dayTypeElem) return;
@@ -71,16 +115,34 @@
                 const currentMinutes = convertToMinutes(workTimeStr);
                 if (workTimeStr && currentMinutes > 0) {
                     totalMinutes += currentMinutes;
-                    passedDays++; // 勤務実績がある平日
+                    passedDays++;
                 } else {
-                    remainingDays++; // 勤務実績が空の平日
+                    remainingDays++;
                 }
             }
         });
 
-        const totalWeekdayCount = passedDays + remainingDays;
+        // 4. 今日の稼働時間の計算 (退勤の有無で自動スイッチ)
+        let todayLiveWorkMinutes = 0;
+        let isCalculatedWithEndTime = false;
 
-        // 3. 各種計算
+        if (todayStartTimeMinutes !== null) {
+            let endMinutes = 0;
+
+            if (todayEndTimeMinutes !== null) {
+                endMinutes = todayEndTimeMinutes;
+                isCalculatedWithEndTime = true;
+            } else {
+                // 退勤打刻がない（エラー表示中）なら、現在時刻を退勤代わりにする
+                endMinutes = (now.getHours() * 60) + now.getMinutes();
+            }
+
+            const elapsed = endMinutes - todayStartTimeMinutes;
+            // 1時間（60分）以上の滞在で休憩60分を控除
+            todayLiveWorkMinutes = elapsed >= 60 ? (elapsed - 60) : Math.max(0, elapsed);
+        }
+
+        const totalWeekdayCount = passedDays + remainingDays;
         const standardDailyMinutes = totalWeekdayCount > 0 ? (targetMinutes / totalWeekdayCount) : 0;
         const expectedMinutesUpToToday = Math.round(passedDays * standardDailyMinutes);
         const extraMinutes = totalMinutes - expectedMinutesUpToToday;
@@ -88,7 +150,7 @@
         const remainingMinutes = Math.max(0, targetMinutes - totalMinutes);
         const dailyRequiredMinutes = remainingDays > 0 ? Math.ceil(remainingMinutes / remainingDays) : 0;
 
-        // 4. 結果表示
+        // 5. 結果表示
         displayResults({
             target: targetHoursStr,
             total: formatToKOTString(totalMinutes),
@@ -97,7 +159,10 @@
             remainingDays,
             dailyRequired: formatToKOTString(dailyRequiredMinutes),
             extra: formatToKOTString(extraMinutes),
-            extraRaw: extraMinutes
+            extraRaw: extraMinutes,
+            todayLive: formatToKOTString(todayLiveWorkMinutes),
+            hasStartTime: (todayStartTimeMinutes !== null),
+            isCalculatedWithEndTime: isCalculatedWithEndTime
         });
     }
 
@@ -107,22 +172,10 @@
 
         const container = document.createElement('div');
         container.id = 'kot-calc-result';
-
-        // 【修正箇所】top を 15px から 45px に変更し、上部に3倍のマージンを持たせました
         container.style.cssText = `
-      position: fixed; 
-      top: 45px; 
-      right: 15px; 
-      background: rgba(30, 30, 30, 0.95);
-      color: #fff; 
-      padding: 18px; 
-      border-radius: 10px; 
-      z-index: 99999; 
-      font-size: 14px;
-      box-shadow: 0 4px 15px rgba(0,0,0,0.5); 
-      font-family: sans-serif; 
-      min-width: 280px; 
-      border: 1px solid #444;
+      position: fixed; top: 45px; right: 15px; background: rgba(30, 30, 30, 0.95);
+      color: #fff; padding: 18px; border-radius: 10px; z-index: 99999; font-size: 14px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.5); font-family: sans-serif; min-width: 290px; border: 1px solid #444;
     `;
 
         let extraDisplay = '';
@@ -131,9 +184,11 @@
         } else if (data.extraRaw < 0) {
             extraDisplay = `<span style="color: #ff8a80; font-weight: bold;">${toReadable(data.extra)} (遅れ)</span>`;
         } else {
-            extraDisplay = `<span style="color: #aaa;">±0分 (オンペース)</span>`;
+            extraDisplay = `<span style="color: #aaa;">±0分</span>`;
         }
 
+        const liveTitle = data.isCalculatedWithEndTime ? "⏱ 今日の稼働時間 (退勤打刻より確定)" : "⏱ 現在の今日の稼働時間 (現在時刻で換算中)";
+        const todayLiveDisplay = data.hasStartTime ? toReadable(data.todayLive) : `<span style="color:#ff8a80; font-weight:bold;">出勤時間を検出できません</span>`;
         const targetDisplay = parseFloat(data.target) > 0 ? toReadable(data.target) : `<span style="color:#ff6b6b; font-weight:bold;">取得失敗</span>`;
 
         container.innerHTML = `
@@ -141,6 +196,12 @@
         <span>📊 勤務時間シミュレーター</span>
         <span style="font-size: 11px; color: #aaa; cursor: pointer;" onclick="this.parentElement.remove()">✕</span>
       </h4>
+      
+      <div style="background: rgba(79, 195, 247, 0.1); border: 1px solid rgba(79, 195, 247, 0.3); padding: 10px; border-radius: 6px; text-align: center; margin-bottom: 12px;">
+        <span style="font-size: 11px; color: #4fc3f7; display: block; font-weight: bold; margin-bottom: 2px;">${liveTitle}</span>
+        <strong style="font-size: 20px; color: #fff;">${todayLiveDisplay}</strong>
+      </div>
+
       <table style="width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 13px;">
         <tr><td style="color:#aaa; padding: 3px 0;">当月所定時間:</td><td style="text-align:right; font-weight:bold;">${targetDisplay}</td></tr>
         <tr><td style="color:#aaa; padding: 3px 0;">現在の合計勤務:</td><td style="text-align:right; font-weight:bold;">${toReadable(data.total)}</td></tr>
@@ -149,7 +210,7 @@
         <tr><td style="color:#ffb74d; padding: 6px 0 3px 0;">残り必要時間:</td><td style="text-align:right; font-weight:bold; color:#ffb74d; padding-top: 6px;">${toReadable(data.remaining)}</td></tr>
         <tr><td style="color:#aaa; padding: 3px 0;">残りの平日日数:</td><td style="text-align:right; font-weight:bold;">${data.remainingDays} 日 <span style="font-size:11px; color:#aaa; font-weight:normal;">(消化:${data.passedDays}日)</span></td></tr>
       </table>
-      <div style="background: rgba(255,255,255,0.05); padding: 10px; border-radius: 6px; text-align: center; margin-top: 5px;">
+      <div style="background: rgba(255,255,255,0.05); padding: 10px; border-radius: 6px; text-align: center;">
         <span style="font-size: 11px; color: #66bb6a; display: block; font-weight: bold;">1日あたりの目標勤務時間</span>
         <strong style="font-size: 20px; color: #66bb6a;">${toReadable(data.dailyRequired)} <span style="font-size: 13px;">/ 日</span></strong>
       </div>
