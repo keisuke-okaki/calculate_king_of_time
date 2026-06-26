@@ -1,7 +1,7 @@
 (function () {
     'use strict';
 
-    console.log('%c[KOT Calc] 条件完全網羅版が起動しました。', 'color: #4fc3f7; font-weight: bold;');
+    console.log('%c[KOT Calc] フレックス勤務判定版が起動しました。', 'color: #4fc3f7; font-weight: bold;');
 
     window.addEventListener('load', () => {
         setTimeout(calculateKOT, 1500);
@@ -65,7 +65,7 @@
             }
         }
 
-        // 2. 今日の行から出勤・退勤時刻を探す（クラス名ではなく、属性と順序で超強固に取得）
+        // 2. 今日の行から出勤・退勤時刻を探す
         for (let row of rows) {
             const dateElem = row.querySelector('td[data-ht-identity-cell="specific-sidemenu_date"]');
 
@@ -77,10 +77,6 @@
                     const rowDay = parseInt(numbers[numbers.length - 1], 10);
 
                     if (rowDay === todayDay) {
-                        console.log(`[KOT Calc] 今日の行を特定: "${dateText}"`);
-
-                        // クラス名に "specific-uncomplete"（エラー）が混ざっていても、
-                        // 属性の `START_TIMERECORD` と `END_TIMERECORD` さえ一致していれば中身を引っ張る
                         const startTd = row.querySelector('td[data-ht-sort-index="START_TIMERECORD"]');
                         if (startTd) {
                             const startMatch = startTd.textContent.trim().match(/(\d{2}:\d{2})/);
@@ -89,29 +85,29 @@
 
                         const endTd = row.querySelector('td[data-ht-sort-index="END_TIMERECORD"]');
                         if (endTd) {
-                            // ここが "---" や空文字、アイコンのみ（未退勤）の場合はマッチせず null になる
                             const endMatch = endTd.textContent.trim().match(/(\d{2}:\d{2})/);
                             if (endMatch) todayEndTimeMinutes = timeStringToMinutes(endMatch[1]);
                         }
-
-                        console.log(`[KOT Calc] パース結果 -> 出勤: ${todayStartTimeMinutes ? '取得OK' : '無し'}, 退勤: ${todayEndTimeMinutes ? '取得OK' : '無し(未退勤エラー状態)'}`);
                         break;
                     }
                 }
             }
         }
 
-        // 3. 全体の勤務時間と平日日数の集計
+        // 3. 【修正】全体の勤務時間と「フレックス勤務」日数の集計
         rows.forEach((row) => {
-            const dayTypeElem = row.querySelector('td.work_day_type');
-            if (!dayTypeElem) return;
-            const dayType = dayTypeElem.textContent.trim();
+            // [変更] 平日区分ではなく、スケジュールのセルを取得
+            const scheduleElem = row.querySelector('td.schedule.specific-timecard_schedule');
+            if (!scheduleElem) return;
+            const scheduleText = scheduleElem.textContent.trim();
 
             const workTimeElem = row.querySelector('td.specific-align_right.all_work_time');
             if (!workTimeElem) return;
             const workTimeStr = workTimeElem.textContent.trim();
 
-            if (dayType.includes('平日')) {
+            // スケジュール列に「フレックス勤務」という文字列が含まれている日を対象にする
+            // ※ もし「フレックス勤務」以外のシフト名も対象にしたい場合は、!scheduleText (空欄じゃない) 等に変更も可能です。
+            if (scheduleText.includes('フレックス勤務')) {
                 const currentMinutes = convertToMinutes(workTimeStr);
                 if (workTimeStr && currentMinutes > 0) {
                     totalMinutes += currentMinutes;
@@ -122,7 +118,7 @@
             }
         });
 
-        // 4. 今日の稼働時間の計算 (退勤の有無で自動スイッチ)
+        // 4. 今日の稼働時間の計算
         let todayLiveWorkMinutes = 0;
         let isCalculatedWithEndTime = false;
 
@@ -133,12 +129,10 @@
                 endMinutes = todayEndTimeMinutes;
                 isCalculatedWithEndTime = true;
             } else {
-                // 退勤打刻がない（エラー表示中）なら、現在時刻を退勤代わりにする
                 endMinutes = (now.getHours() * 60) + now.getMinutes();
             }
 
             const elapsed = endMinutes - todayStartTimeMinutes;
-            // 1時間（60分）以上の滞在で休憩60分を控除
             todayLiveWorkMinutes = elapsed >= 60 ? (elapsed - 60) : Math.max(0, elapsed);
         }
 
@@ -208,7 +202,7 @@
         <tr style="border-bottom: 1px dashed #555;"><td style="color:#aaa; padding: 3px 0;">現在の進捗状況:</td><td style="text-align:right;">${extraDisplay}</td></tr>
         
         <tr><td style="color:#ffb74d; padding: 6px 0 3px 0;">残り必要時間:</td><td style="text-align:right; font-weight:bold; color:#ffb74d; padding-top: 6px;">${toReadable(data.remaining)}</td></tr>
-        <tr><td style="color:#aaa; padding: 3px 0;">残りの平日日数:</td><td style="text-align:right; font-weight:bold;">${data.remainingDays} 日 <span style="font-size:11px; color:#aaa; font-weight:normal;">(消化:${data.passedDays}日)</span></td></tr>
+        <tr><td style="color:#aaa; padding: 3px 0;">残りの対象日数:</td><td style="text-align:right; font-weight:bold;">${data.remainingDays} 日 <span style="font-size:11px; color:#aaa; font-weight:normal;">(消化:${data.passedDays}日)</span></td></tr>
       </table>
       <div style="background: rgba(255,255,255,0.05); padding: 10px; border-radius: 6px; text-align: center;">
         <span style="font-size: 11px; color: #66bb6a; display: block; font-weight: bold;">1日あたりの目標勤務時間</span>
