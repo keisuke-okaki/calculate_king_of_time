@@ -34,8 +34,8 @@
         const isNegative = str.startsWith('-');
         const cleanStr = isNegative ? str.substring(1) : str;
         const parts = cleanStr.split('.');
-        if (parts.length < 2) return `${str}時間`;
-        return `${isNegative ? 'マイナス ' : ''}${parts[0]}時間${parts[1]}分`;
+        if (parts.length < 2) return `${str}h`;
+        return `${isNegative ? '- ' : ''}${parts[0]}.${parts[1]}h`;
     }
 
     function calculateKOT() {
@@ -186,29 +186,58 @@
         const targetDisplay = parseFloat(data.target) > 0 ? toReadable(data.target) : `<span style="color:#ff6b6b; font-weight:bold;">取得失敗</span>`;
 
         container.innerHTML = `
-      <h4 style="margin: 0 0 12px 0; color: #4fc3f7; font-size: 15px; border-bottom: 1px solid #444; padding-bottom: 6px; display: flex; justify-content: space-between;">
-        <span>📊 勤務時間シミュレーター</span>
-        <span style="font-size: 11px; color: #aaa; cursor: pointer;" onclick="this.parentElement.remove()">✕</span>
-      </h4>
-      
-      <div style="background: rgba(79, 195, 247, 0.1); border: 1px solid rgba(79, 195, 247, 0.3); padding: 10px; border-radius: 6px; text-align: center; margin-bottom: 12px;">
-        <span style="font-size: 11px; color: #4fc3f7; display: block; font-weight: bold; margin-bottom: 2px;">${liveTitle}</span>
-        <strong style="font-size: 20px; color: #fff;">${todayLiveDisplay}</strong>
-      </div>
+        <h4 style="margin: 0 0 12px 0; color: #4fc3f7; font-size: 15px; border-bottom: 1px solid #444; padding-bottom: 6px; display: flex; justify-content: space-between; align-items: center;">
+            <span>📊 勤務時間シミュレーター</span>
+            <div style="display: flex; gap: 10px; align-items: center;">
+            <span id="simulator-toggle-btn" style="font-size: 12px; color: #aaa; cursor: pointer; user-select: none;" title="最小化/展開">─</span>
+            <span style="font-size: 11px; color: #aaa; cursor: pointer;" onclick="this.closest('#' + '${container.id}').remove()">✕</span>
+            </div>
+        </h4>
 
-      <table style="width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 13px;">
-        <tr><td style="color:#aaa; padding: 3px 0;">当月所定時間:</td><td style="text-align:right; font-weight:bold;">${targetDisplay}</td></tr>
-        <tr><td style="color:#aaa; padding: 3px 0;">現在の合計勤務:</td><td style="text-align:right; font-weight:bold;">${toReadable(data.total)}</td></tr>
-        <tr style="border-bottom: 1px dashed #555;"><td style="color:#aaa; padding: 3px 0;">現在の進捗状況:</td><td style="text-align:right;">${extraDisplay}</td></tr>
-        
-        <tr><td style="color:#ffb74d; padding: 6px 0 3px 0;">残り必要時間:</td><td style="text-align:right; font-weight:bold; color:#ffb74d; padding-top: 6px;">${toReadable(data.remaining)}</td></tr>
-        <tr><td style="color:#aaa; padding: 3px 0;">残りの対象日数:</td><td style="text-align:right; font-weight:bold;">${data.remainingDays} 日 <span style="font-size:11px; color:#aaa; font-weight:normal;">(消化:${data.passedDays}日)</span></td></tr>
-      </table>
-      <div style="background: rgba(255,255,255,0.05); padding: 10px; border-radius: 6px; text-align: center;">
-        <span style="font-size: 11px; color: #66bb6a; display: block; font-weight: bold;">1日あたりの目標勤務時間</span>
-        <strong style="font-size: 20px; color: #66bb6a;">${toReadable(data.dailyRequired)} <span style="font-size: 13px;">/ 日</span></strong>
-      </div>
-    `;
+        <div id="simulator-body" style="transition: max-height 0.2s ease-out; overflow: hidden;">
+            <div style="background: rgba(79, 195, 247, 0.1); border: 1px solid rgba(79, 195, 247, 0.3); padding: 10px; border-radius: 6px; text-align: center; margin-bottom: 12px;">
+            <span style="font-size: 11px; color: #4fc3f7; display: block; font-weight: bold; margin-bottom: 2px;">${liveTitle}</span>
+            <strong style="font-size: 20px; color: #fff;">${todayLiveDisplay}</strong>
+            </div>
+
+            <table style="width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 13px;">
+            <tr><td style="color:#aaa; padding: 3px 0;">当月所定時間:</td><td style="text-align:right; font-weight:bold;">${targetDisplay}</td></tr>
+            <tr><td style="color:#aaa; padding: 3px 0;">現在の合計勤務:</td><td style="text-align:right; font-weight:bold;">${toReadable(data.total)}</td></tr>
+            <tr style="border-bottom: 1px dashed #555;"><td style="color:#aaa; padding: 3px 0;">現在の進捗状況:</td><td style="text-align:right;">${extraDisplay}</td></tr>
+
+            <tr><td style="color:#ffb74d; padding: 6px 0 3px 0;">残り必要時間:</td><td style="text-align:right; font-weight:bold; color:#ffb74d; padding-top: 6px;">${toReadable(data.remaining)}</td></tr>
+            <tr><td style="color:#aaa; padding: 3px 0;">残りの対象日数:</td><td style="text-align:right; font-weight:bold;">${data.remainingDays} 日 <span style="font-size:11px; color:#aaa; font-weight:normal;">(消化:${data.passedDays}日)</span></td></tr>
+            </table>
+
+            <div style="background: rgba(255,255,255,0.05); padding: 10px; border-radius: 6px; text-align: center;">
+            <span style="font-size: 11px; color: #66bb6a; display: block; font-weight: bold;">1日あたりの目標勤務時間</span>
+            <strong style="font-size: 20px; color: #66bb6a;">${toReadable(data.dailyRequired)} <span style="font-size: 13px;">/ 日</span></strong>
+            </div>
+        </div>
+        `;
+
         document.body.appendChild(container);
+
+
+
     }
+    // ▼ 追加: ボタンをクリックしたときの伸縮・文字切り替えイベント
+    // ※innerHTMLを代入した直後に実行されるようにしてください
+    setTimeout(() => {
+        const toggleBtn = container.querySelector('#simulator-toggle-btn');
+        const body = container.querySelector('#simulator-body');
+
+        if (toggleBtn && body) {
+            toggleBtn.addEventListener('click', () => {
+                if (body.style.display === 'none') {
+                    body.style.display = 'block';
+                    toggleBtn.textContent = '─'; // 開いているときはマイナス
+                    container.style.height = 'auto'; // 親要素の高さ調整
+                } else {
+                    body.style.display = 'none';
+                    toggleBtn.textContent = '▢'; // 閉じているときは四角（または ＋ などお好みで）
+                }
+            });
+        }
+    }, 0);
 })();
