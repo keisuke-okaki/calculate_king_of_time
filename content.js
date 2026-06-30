@@ -94,9 +94,8 @@
             }
         }
 
-        // 3. 【修正】全体の勤務時間と「フレックス勤務」日数の集計
+        // 3. 全体の勤務時間と「フレックス勤務」日数の集計
         rows.forEach((row) => {
-            // [変更] 平日区分ではなく、スケジュールのセルを取得
             const scheduleElem = row.querySelector('td.schedule.specific-timecard_schedule');
             if (!scheduleElem) return;
             const scheduleText = scheduleElem.textContent.trim();
@@ -105,8 +104,6 @@
             if (!workTimeElem) return;
             const workTimeStr = workTimeElem.textContent.trim();
 
-            // スケジュール列に「フレックス勤務」という文字列が含まれている日を対象にする
-            // ※ もし「フレックス勤務」以外のシフト名も対象にしたい場合は、!scheduleText (空欄じゃない) 等に変更も可能です。
             if (scheduleText.includes('フレックス勤務')) {
                 const currentMinutes = convertToMinutes(workTimeStr);
                 if (workTimeStr && currentMinutes > 0) {
@@ -166,64 +163,62 @@
 
         const container = document.createElement('div');
         container.id = 'kot-calc-result';
+
+        // 全体的にサイズをコンパクトにし、配色を落ち着いたモノトーン・シンプル系に修正
         container.style.cssText = `
-      position: fixed; top: 45px; right: 15px; background: rgba(30, 30, 30, 0.95);
-      color: #fff; padding: 18px; border-radius: 10px; z-index: 99999; font-size: 14px;
-      box-shadow: 0 4px 15px rgba(0,0,0,0.5); font-family: sans-serif; min-width: 290px; border: 1px solid #444;
-    `;
+            position: fixed; top: 45px; right: 15px; background: rgba(28, 28, 30, 0.96);
+            color: #eee; padding: 12px; border-radius: 8px; z-index: 99999; font-size: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.4); font-family: sans-serif; width: 240px; border: 1px solid #3a3a3c;
+        `;
 
         let extraDisplay = '';
         if (data.extraRaw > 0) {
-            extraDisplay = `<span style="color: #4fc3f7; font-weight: bold;">＋${toReadable(data.extra)} (貯金)</span>`;
+            extraDisplay = `<span style="color: #64b5f6; font-weight: bold;">＋${toReadable(data.extra)}</span>`;
         } else if (data.extraRaw < 0) {
-            extraDisplay = `<span style="color: #ff8a80; font-weight: bold;">${toReadable(data.extra)} (遅れ)</span>`;
+            extraDisplay = `<span style="color: #ff8a80; font-weight: bold;">${toReadable(data.extra)}</span>`;
         } else {
-            extraDisplay = `<span style="color: #aaa;">±0分</span>`;
+            extraDisplay = `<span style="color: #8e8e93;">±0분</span>`;
         }
 
-        const liveTitle = data.isCalculatedWithEndTime ? "⏱ 今日の稼働時間 (退勤打刻より確定)" : "⏱ 現在の今日の稼働時間 (現在時刻で換算中)";
-        const todayLiveDisplay = data.hasStartTime ? toReadable(data.todayLive) : `<span style="color:#ff8a80; font-weight:bold;">出勤時間を検出できません</span>`;
-        const targetDisplay = parseFloat(data.target) > 0 ? toReadable(data.target) : `<span style="color:#ff6b6b; font-weight:bold;">取得失敗</span>`;
+        const liveTitle = data.isCalculatedWithEndTime ? "今日の稼働 (打刻確定)" : "現在の今日の稼働 (換算中)";
+        const todayLiveDisplay = data.hasStartTime ? toReadable(data.todayLive) : `<span style="color:#ff8a80;">検出不可</span>`;
+        const targetDisplay = parseFloat(data.target) > 0 ? toReadable(data.target) : `<span style="color:#ff8a80;">取得失敗</span>`;
 
         container.innerHTML = `
-        <h4 style="margin: 0 0 12px 0; color: #4fc3f7; font-size: 15px; border-bottom: 1px solid #444; padding-bottom: 6px; display: flex; justify-content: space-between; align-items: center;">
-            <span>📊 勤務時間シミュレーター</span>
-            <div style="display: flex; gap: 10px; align-items: center;">
-            <span id="simulator-toggle-btn" style="font-size: 12px; color: #aaa; cursor: pointer; user-select: none;" title="最小化/展開">─</span>
-            <span style="font-size: 11px; color: #aaa; cursor: pointer;" onclick="this.closest('#' + '${container.id}').remove()">✕</span>
+            <h4 style="margin: 0 0 8px 0; color: #fff; font-size: 13px; border-bottom: 1px solid #3a3a3c; padding-bottom: 6px; display: flex; justify-content: space-between; align-items: center;">
+                <span>📊 勤務シミュレーター</span>
+                <span style="font-size: 11px; color: #8e8e93; cursor: pointer; padding: 2px 4px;" onclick="this.closest('#kot-calc-result').remove()">✕</span>
+            </h4>
+
+            <div id="simulator-body" style="overflow: hidden;">
+                <div style="background: rgba(255, 255, 255, 0.04); border: 1px solid #3a3a3c; padding: 8px; border-radius: 4px; text-align: center; margin-bottom: 8px;">
+                    <span style="font-size: 10px; color: #aeaeb2; display: block; margin-bottom: 2px;">${liveTitle}</span>
+                    <strong style="font-size: 16px; color: #fff;">${todayLiveDisplay}</strong>
+                </div>
+
+                <table style="width: 100%; border-collapse: collapse; margin-bottom: 8px; font-size: 12px;">
+                    <tr><td style="color:#text-secondary; color: #aeaeb2; padding: 2px 0;">当月所定時間:</td><td style="text-align:right; font-weight:bold; color: #fff;">${targetDisplay}</td></tr>
+                    <tr><td style="color:#aeaeb2; padding: 2px 0;">現在の合計勤務:</td><td style="text-align:right; font-weight:bold; color: #fff;">${toReadable(data.total)}</td></tr>
+                    <tr style="border-bottom: 1px dashed #3a3a3c;"><td style="color:#aeaeb2; padding: 2px 0;">現在の進捗状況:</td><td style="text-align:right;">${extraDisplay}</td></tr>
+
+                    <tr><td style="color:#ffb74d; padding: 5px 0 2px 0;">残り必要時間:</td><td style="text-align:right; font-weight:bold; color:#ffb74d; padding-top: 5px;">${toReadable(data.remaining)}</td></tr>
+                    <tr><td style="color:#aeaeb2; padding: 2px 0;">残りの対象日数:</td><td style="text-align:right; font-weight:bold; color: #fff;">${data.remainingDays} 日 <span style="font-size:10px; color:#8e8e93; font-weight:normal;">(${data.passedDays}日消化)</span></td></tr>
+                </table>
+
+                <div style="background: rgba(255, 255, 255, 0.04); padding: 8px; border-radius: 4px; text-align: center; margin-bottom: 6px;">
+                    <span style="font-size: 10px; color: #81c784; display: block; font-weight: bold;">1日あたりの目標時間</span>
+                    <strong style="font-size: 16px; color: #81c784;">${toReadable(data.dailyRequired)}<span style="font-size: 11px; font-weight: normal;"> /日</span></strong>
+                </div>
             </div>
-        </h4>
 
-        <div id="simulator-body" style="transition: max-height 0.2s ease-out; overflow: hidden;">
-            <div style="background: rgba(79, 195, 247, 0.1); border: 1px solid rgba(79, 195, 247, 0.3); padding: 10px; border-radius: 6px; text-align: center; margin-bottom: 12px;">
-            <span style="font-size: 11px; color: #4fc3f7; display: block; font-weight: bold; margin-bottom: 2px;">${liveTitle}</span>
-            <strong style="font-size: 20px; color: #fff;">${todayLiveDisplay}</strong>
+            <div style="border-top: 1px solid #3a3a3c; margin-top: 6px; padding-top: 4px; text-align: center;">
+                <span id="simulator-toggle-btn" style="font-size: 10px; color: #8e8e93; cursor: pointer; user-select: none; display: block; width: 100%;" title="開閉">▲ 閉じる</span>
             </div>
-
-            <table style="width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 13px;">
-            <tr><td style="color:#aaa; padding: 3px 0;">当月所定時間:</td><td style="text-align:right; font-weight:bold;">${targetDisplay}</td></tr>
-            <tr><td style="color:#aaa; padding: 3px 0;">現在の合計勤務:</td><td style="text-align:right; font-weight:bold;">${toReadable(data.total)}</td></tr>
-            <tr style="border-bottom: 1px dashed #555;"><td style="color:#aaa; padding: 3px 0;">現在の進捗状況:</td><td style="text-align:right;">${extraDisplay}</td></tr>
-
-            <tr><td style="color:#ffb74d; padding: 6px 0 3px 0;">残り必要時間:</td><td style="text-align:right; font-weight:bold; color:#ffb74d; padding-top: 6px;">${toReadable(data.remaining)}</td></tr>
-            <tr><td style="color:#aaa; padding: 3px 0;">残りの対象日数:</td><td style="text-align:right; font-weight:bold;">${data.remainingDays} 日 <span style="font-size:11px; color:#aaa; font-weight:normal;">(消化:${data.passedDays}日)</span></td></tr>
-            </table>
-
-            <div style="background: rgba(255,255,255,0.05); padding: 10px; border-radius: 6px; text-align: center;">
-            <span style="font-size: 11px; color: #66bb6a; display: block; font-weight: bold;">1日あたりの目標勤務時間</span>
-            <strong style="font-size: 20px; color: #66bb6a;">${toReadable(data.dailyRequired)} <span style="font-size: 13px;">/ 日</span></strong>
-            </div>
-        </div>
         `;
 
         document.body.appendChild(container);
 
-
-
-    }
-    // ▼ 追加: ボタンをクリックしたときの伸縮・文字切り替えイベント
-    // ※innerHTMLを代入した直後に実行されるようにしてください
-    setTimeout(() => {
+        // スコープのバグを防ぐため、displayResultsの内部でイベントを設定
         const toggleBtn = container.querySelector('#simulator-toggle-btn');
         const body = container.querySelector('#simulator-body');
 
@@ -231,13 +226,12 @@
             toggleBtn.addEventListener('click', () => {
                 if (body.style.display === 'none') {
                     body.style.display = 'block';
-                    toggleBtn.textContent = '─'; // 開いているときはマイナス
-                    container.style.height = 'auto'; // 親要素の高さ調整
+                    toggleBtn.textContent = '▲ 閉じる';
                 } else {
                     body.style.display = 'none';
-                    toggleBtn.textContent = '▢'; // 閉じているときは四角（または ＋ などお好みで）
+                    toggleBtn.textContent = '▼ 詳細を開く';
                 }
             });
         }
-    }, 0);
+    }
 })();
