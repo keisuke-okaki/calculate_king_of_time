@@ -111,8 +111,12 @@
                 if (workTimeStr && currentMinutes > 0) {
                     totalMinutes += currentMinutes;
                     passedDays++;
-                } else {
+                }
+                else if (scheduleText == 'フレックス勤務') {
                     remainingDays++;
+                }
+                else if (scheduleText == '夏季休暇') {
+                    totalMinutes += convertToMinutes('8.00');
                 }
             }
         });
