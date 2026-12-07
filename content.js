@@ -1,7 +1,7 @@
 (function () {
     'use strict';
 
-    const FLEXIBLE_WORK_TERMS = ['フレックス勤務', '夏季休暇', '全休'];
+    const WARK_DAY_TYPE = ['平日'];
     console.log('%c[KOT Calc] フレックス勤務判定版が起動しました。', 'color: #4fc3f7; font-weight: bold;');
 
     window.addEventListener('load', () => {
@@ -105,7 +105,13 @@
             if (!workTimeElem) return;
             const workTimeStr = workTimeElem.textContent.trim();
 
-            const isFlexibleWork = FLEXIBLE_WORK_TERMS.some(term => scheduleText.includes(term));
+            const dayTypeElem = row.querySelector('td.work_day_type');
+            console.log(dayTypeElem)
+            if (!dayTypeElem) return;
+            const dayType = dayTypeElem.textContent.trim();
+            console.log(dayType)
+
+            const isFlexibleWork = WARK_DAY_TYPE.some(term => dayType.includes(term));
             if (isFlexibleWork) {
                 const currentMinutes = convertToMinutes(workTimeStr);
                 if (workTimeStr && currentMinutes > 0) {
