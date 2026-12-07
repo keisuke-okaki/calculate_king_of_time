@@ -115,7 +115,10 @@
                 else if (scheduleText == 'フレックス勤務') {
                     remainingDays++;
                 }
-                else if (scheduleText == '夏季休暇') {
+                else if (scheduleText.includes('0.5')) {
+                    totalMinutes += convertToMinutes('4.00');
+                }
+                else if (scheduleText.includes('休')) {
                     totalMinutes += convertToMinutes('8.00');
                 }
             }
